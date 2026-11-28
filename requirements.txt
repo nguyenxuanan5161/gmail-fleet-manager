@@ -1,0 +1,34 @@
+# Core API
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.10.0
+pydantic-settings>=2.6.0
+python-multipart>=0.0.17
+
+# Database & Migrations
+sqlalchemy>=2.0.36
+alembic>=1.14.0
+psycopg2-binary>=2.9.10
+
+# Security
+cryptography>=44.0.0
+PyJWT>=2.10.0
+
+# Google APIs (Gmail + Admin SDK Directory)
+google-api-python-client>=2.154.0
+google-auth>=2.36.0
+google-auth-oauthlib>=1.2.1
+
+# Import / Export
+openpyxl>=3.1.5
+
+# Background Tasks
+celery>=5.4.0
+redis>=5.2.0
+
+# Frontend MVP
+streamlit>=1.40.0
+httpx>=0.28.0
+
+# Testing
+pytest>=8.3.0
