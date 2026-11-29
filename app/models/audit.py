@@ -23,6 +23,7 @@ class SyncedEmail(Base):
     gmail_message_id: Mapped[str] = mapped_column(String(128), nullable=False)
     thread_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     sender: Mapped[str] = mapped_column(String(320), nullable=False, index=True)
+    recipient: Mapped[str | None] = mapped_column(String(320), nullable=True, index=True)
     subject: Mapped[str] = mapped_column(String(512), default="", nullable=False)
     snippet: Mapped[str | None] = mapped_column(Text, nullable=True)
     category: Mapped[str] = mapped_column(String(64), default="general", nullable=False, index=True)

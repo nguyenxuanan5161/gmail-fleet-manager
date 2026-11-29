@@ -39,6 +39,7 @@ class SyncedEmailResponse(BaseModel):
     account: str
     gmail_message_id: str
     sender: str
+    recipient: str | None = None
     subject: str
     snippet: str | None
     category: str
@@ -64,7 +65,11 @@ class EmailSyncResult(BaseModel):
 class OtpFetchRequest(BaseModel):
     """Auto-poll a Gmail account until a fresh verification/OTP code arrives."""
 
-    email: str = Field(..., description="Địa chỉ Gmail cần lấy mã OTP")
+    email: str = Field(..., description="Địa chỉ Gmail tổng cần quét hộp thư (VD: linhthai200513@gmail.com)")
+    to_email: str | None = Field(
+        default=None,
+        description="Lọc theo email nhận gốc khi dùng chuyển tiếp (VD: mail1@gmail.com)",
+    )
     sender: str | None = Field(default=None, description="Lọc theo người gửi (VD: vbee, google)")
     subject_contains: str | None = Field(default=None, description="Lọc theo từ khóa trong tiêu đề thư")
     since_seconds: int = Field(default=300, ge=10, le=86400, description="Chỉ lấy thư mới trong N giây gần đây")
@@ -76,6 +81,7 @@ class OtpFetchRequest(BaseModel):
 class OtpFetchResponse(BaseModel):
     found: bool
     email: str
+    to_email: str | None = None
     code: str | None = None
     sender: str | None = None
     subject: str | None = None

@@ -59,6 +59,7 @@ class RawGmailMessage:
     subject: str
     snippet: str
     received_at: datetime
+    recipient: str | None = None
 
 
 class GmailClientProtocol(Protocol):
@@ -121,7 +122,7 @@ class GoogleGmailApiClient:
                         userId="me",
                         id=ref["id"],
                         format="metadata",
-                        metadataHeaders=["From", "Subject", "Date"],
+                        metadataHeaders=["From", "To", "Delivered-To", "X-Forwarded-To", "Subject", "Date"],
                     )
                     .execute()
                 )
@@ -135,11 +136,25 @@ class GoogleGmailApiClient:
                 except (TypeError, ValueError):
                     received_at = datetime.now(timezone.utc)
 
+                recipient_parts = list(
+                    dict.fromkeys(
+                        v.strip()
+                        for v in (
+                            headers.get("to"),
+                            headers.get("delivered-to"),
+                            headers.get("x-forwarded-to"),
+                        )
+                        if v and v.strip()
+                    )
+                )
+                recipient_val = ", ".join(recipient_parts)[:320] if recipient_parts else None
+
                 results.append(
                     RawGmailMessage(
                         message_id=msg["id"],
                         thread_id=msg.get("threadId"),
                         sender=headers.get("from", "unknown"),
+                        recipient=recipient_val,
                         subject=headers.get("subject", ""),
                         snippet=msg.get("snippet", ""),
                         received_at=received_at,
@@ -364,6 +379,8 @@ class GmailService:
             if existing:
                 existing.category = category
                 existing.verification_code = code
+                if raw.recipient:
+                    existing.recipient = raw.recipient
                 stored.append(existing)
                 continue
 
@@ -372,6 +389,7 @@ class GmailService:
                 gmail_message_id=raw.message_id,
                 thread_id=raw.thread_id,
                 sender=raw.sender,
+                recipient=raw.recipient,
                 subject=raw.subject,
                 snippet=raw.snippet,
                 category=category,

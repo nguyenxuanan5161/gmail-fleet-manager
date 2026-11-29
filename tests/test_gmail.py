@@ -201,3 +201,71 @@ def test_otp_fetch_and_bulk_sync(client, operator_headers):
     finally:
         app.dependency_overrides.pop(get_gmail_service, None)
 
+
+def test_otp_fetch_filters_by_to_email_for_forwarded_inboxes(client, operator_headers):
+    master = client.post(
+        "/api/v1/accounts",
+        headers=operator_headers,
+        json={"email": "master@gmail.com", "account_type": "personal"},
+    ).json()
+    client.post(
+        f"/api/v1/gmail/accounts/{master['id']}/oauth/connect",
+        headers=operator_headers,
+        json={"access_token": "ya29.valid-master-token-99999"},
+    )
+
+    now = datetime.now(timezone.utc)
+    forwarded_messages = [
+        RawGmailMessage(
+            message_id="msg-fwd-1",
+            thread_id="thr-fwd-1",
+            sender="no-reply@vbee.vn",
+            recipient="mail1@gmail.com",
+            subject="Mã xác thực Vbee Pro",
+            snippet="Mã xác thực của bạn là 111222.",
+            received_at=now,
+        ),
+        RawGmailMessage(
+            message_id="msg-fwd-2",
+            thread_id="thr-fwd-2",
+            sender="no-reply@vbee.vn",
+            recipient="mail2@gmail.com",
+            subject="Mã xác thực Vbee Pro",
+            snippet="Mã xác thực của bạn là 333444.",
+            received_at=now,
+        ),
+    ]
+    app.dependency_overrides[get_gmail_service] = lambda: GmailService(
+        client=FakeGmailClient(messages=forwarded_messages)
+    )
+    try:
+        r1 = client.post(
+            "/api/v1/gmail/otp/fetch",
+            headers=operator_headers,
+            json={
+                "email": "master@gmail.com",
+                "to_email": "mail1@gmail.com",
+                "sender": "vbee",
+                "timeout_seconds": 0,
+            },
+        ).json()
+        assert r1["found"] is True
+        assert r1["code"] == "111222"
+        assert r1["to_email"] == "mail1@gmail.com"
+
+        r2 = client.post(
+            "/api/v1/gmail/otp/fetch",
+            headers=operator_headers,
+            json={
+                "email": "master@gmail.com",
+                "to_email": "mail2@gmail.com",
+                "sender": "vbee",
+                "timeout_seconds": 0,
+            },
+        ).json()
+        assert r2["found"] is True
+        assert r2["code"] == "333444"
+        assert r2["to_email"] == "mail2@gmail.com"
+    finally:
+        app.dependency_overrides.pop(get_gmail_service, None)
+

@@ -1,7 +1,7 @@
 """SQLAlchemy database engine, session factory, and Base declaration."""
 
 from collections.abc import Generator
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import get_settings
@@ -32,7 +32,13 @@ def get_db() -> Generator[Session, None, None]:
 
 
 def init_db() -> None:
-    """Create all tables (useful for local dev / quick bootstrap)."""
+    """Create all tables and apply lightweight additive columns for local dev DBs."""
     from app.models import account, audit, oauth  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    inspector = inspect(engine)
+    if "synced_emails" in inspector.get_table_names():
+        cols = {c["name"] for c in inspector.get_columns("synced_emails")}
+        if "recipient" not in cols:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE synced_emails ADD COLUMN recipient VARCHAR(320)"))

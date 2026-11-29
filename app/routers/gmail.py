@@ -294,6 +294,7 @@ def sync_account_emails(
                 account=account.email,
                 gmail_message_id=e.gmail_message_id,
                 sender=e.sender,
+                recipient=e.recipient,
                 subject=e.subject,
                 snippet=e.snippet,
                 category=e.category,
@@ -330,6 +331,7 @@ def search_messages(
             account=e.account.email if e.account else "",
             gmail_message_id=e.gmail_message_id,
             sender=e.sender,
+            recipient=e.recipient,
             subject=e.subject,
             snippet=e.snippet,
             category=e.category,
@@ -362,7 +364,12 @@ def fetch_latest_otp(
 
     cutoff = datetime.now(timezone.utc) - timedelta(seconds=payload.since_seconds)
     deadline = time.monotonic() + payload.timeout_seconds
-    gmail_query = f"from:{payload.sender.strip()}" if payload.sender else None
+    query_parts: list[str] = []
+    if payload.sender and payload.sender.strip():
+        query_parts.append(f"from:{payload.sender.strip()}")
+    if payload.to_email and payload.to_email.strip():
+        query_parts.append(f"to:{payload.to_email.strip()}")
+    gmail_query = " ".join(query_parts) or None
     attempts = 0
 
     while True:
@@ -378,6 +385,7 @@ def fetch_latest_otp(
             return OtpFetchResponse(
                 found=False,
                 email=account.email,
+                to_email=payload.to_email,
                 attempts=attempts,
                 status="auth_error",
                 detail=sync_log.error_detail or "Tài khoản chưa kết nối OAuth 2.0 hoặc token đã hết hạn.",
@@ -388,6 +396,8 @@ def fetch_latest_otp(
             if not msg.verification_code:
                 continue
             if _ensure_utc(msg.received_at) < cutoff:
+                continue
+            if payload.to_email and payload.to_email.strip().lower() not in (msg.recipient or "").lower():
                 continue
             if payload.sender and payload.sender.strip().lower() not in (msg.sender or "").lower():
                 continue
@@ -401,11 +411,12 @@ def fetch_latest_otp(
                 target_type="account",
                 target_id=str(account.id),
                 status_value="success",
-                details={"attempts": attempts, "sender": msg.sender},
+                details={"attempts": attempts, "sender": msg.sender, "to_email": payload.to_email},
             )
             return OtpFetchResponse(
                 found=True,
                 email=account.email,
+                to_email=msg.recipient or payload.to_email,
                 code=msg.verification_code,
                 sender=msg.sender,
                 subject=msg.subject,
@@ -423,6 +434,7 @@ def fetch_latest_otp(
     return OtpFetchResponse(
         found=False,
         email=account.email,
+        to_email=payload.to_email,
         attempts=attempts,
         status="timeout",
         detail="Hết thời gian chờ nhưng chưa tìm thấy mã OTP mới.",

@@ -310,9 +310,13 @@ with tabs[3]:
     with col_autopoll:
         st.markdown("**Chờ & Lấy mã OTP tự động (cho Vbee Pro / Web)**")
         otp_email = st.text_input(
-            "Email cần chờ mã OTP",
+            "Email tổng cần quét hộp thư (VD: linhthai200513@gmail.com)",
             value=acc_items[0]["email"] if acc_items else "",
             key="otp_email_input",
+        )
+        otp_to_email = st.text_input(
+            "Lọc email nhận gốc (to_email, khi dùng chuyển tiếp — VD: mail1@gmail.com)",
+            key="otp_to_email_input",
         )
         otp_sender = st.text_input("Lọc người gửi (không bắt buộc, VD: vbee)", key="otp_sender_input")
         otp_timeout = st.number_input("Chờ tối đa (giây)", min_value=0, max_value=120, value=30, step=5, key="otp_timeout")
@@ -327,6 +331,7 @@ with tabs[3]:
                             headers=headers,
                             json={
                                 "email": otp_email.strip(),
+                                "to_email": otp_to_email.strip() or None,
                                 "sender": otp_sender.strip() or None,
                                 "timeout_seconds": int(otp_timeout),
                                 "poll_interval_seconds": 3,
@@ -338,7 +343,10 @@ with tabs[3]:
                         if otp_res["found"]:
                             st.success(f"Đã tìm thấy mã OTP sau {otp_res['attempts']} lần quét!")
                             st.code(otp_res["code"], language=None)
-                            st.caption(f"Từ: {otp_res['sender']} | Tiêu đề: {otp_res['subject']}")
+                            st.caption(
+                                f"Gửi tới: {otp_res.get('to_email') or otp_res['email']} | "
+                                f"Từ: {otp_res['sender']} | Tiêu đề: {otp_res['subject']}"
+                            )
                         elif otp_res["status"] == "auth_error":
                             st.warning("Tài khoản chưa kết nối Google OAuth 2.0 hoặc token đã hết hạn.")
                         else:
