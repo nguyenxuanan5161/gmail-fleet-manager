@@ -26,7 +26,11 @@ VERIFICATION_KEYWORDS = (
     "security code",
     "confirmation code",
     "xác minh",
+    "xác thực",
     "mã xác nhận",
+    "mã xác thực",
+    "mã bảo mật",
+    "mã đăng nhập",
 )
 
 CODE_PATTERNS = (
@@ -188,7 +192,11 @@ class GmailService:
         self.client = client or GoogleGmailApiClient()
 
     @staticmethod
-    def build_authorization_url(account_id: int, scopes: list[str] | None = None) -> tuple[str, list[str]]:
+    def build_authorization_url(
+        account_id: int,
+        scopes: list[str] | None = None,
+        login_hint: str | None = None,
+    ) -> tuple[str, list[str]]:
         settings = get_settings()
         target_scopes = scopes or DEFAULT_GMAIL_SCOPES
         params = {
@@ -200,6 +208,8 @@ class GmailService:
             "prompt": "consent",
             "state": f"account:{account_id}",
         }
+        if login_hint:
+            params["login_hint"] = login_hint
         url = f"https://accounts.google.com/o/oauth2/v2/auth?{urlencode(params)}"
         return url, target_scopes
 

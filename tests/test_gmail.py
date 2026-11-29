@@ -141,3 +141,63 @@ def test_gmail_sync_distinguishes_auth_vs_network_errors(client, operator_header
     finally:
         app.dependency_overrides.pop(get_gmail_service, None)
 
+
+def test_otp_fetch_and_bulk_sync(client, operator_headers):
+    acc1 = client.post(
+        "/api/v1/accounts",
+        headers=operator_headers,
+        json={"email": "vbee01@gmail.com", "account_type": "personal"},
+    ).json()
+    acc2 = client.post(
+        "/api/v1/accounts",
+        headers=operator_headers,
+        json={"email": "vbee02@gmail.com", "account_type": "personal"},
+    ).json()
+
+    for acc in (acc1, acc2):
+        client.post(
+            f"/api/v1/gmail/accounts/{acc['id']}/oauth/connect",
+            headers=operator_headers,
+            json={"access_token": "ya29.valid-test-token-12345"},
+        )
+
+    now = datetime.now(timezone.utc)
+    fake_messages = [
+        RawGmailMessage(
+            message_id="msg-vbee-1",
+            thread_id="thr-vbee-1",
+            sender="no-reply@vbee.vn",
+            subject="Mã xác thực đăng nhập Vbee Pro",
+            snippet="Mã xác thực của bạn là: 918273. Hiệu lực trong 5 phút.",
+            received_at=now,
+        ),
+    ]
+    app.dependency_overrides[get_gmail_service] = lambda: GmailService(
+        client=FakeGmailClient(messages=fake_messages)
+    )
+    try:
+        otp_resp = client.post(
+            "/api/v1/gmail/otp/fetch",
+            headers=operator_headers,
+            json={"email": "vbee01@gmail.com", "sender": "vbee", "timeout_seconds": 0},
+        )
+        assert otp_resp.status_code == 200
+        otp_body = otp_resp.json()
+        assert otp_body["found"] is True
+        assert otp_body["code"] == "918273"
+        assert otp_body["status"] == "found"
+
+        bulk_resp = client.post(
+            "/api/v1/gmail/sync/bulk",
+            headers=operator_headers,
+            json={"max_results": 10},
+        )
+        assert bulk_resp.status_code == 200
+        bulk_body = bulk_resp.json()
+        assert bulk_body["total_accounts"] == 2
+        assert bulk_body["succeeded"] == 2
+        assert bulk_body["failed"] == 0
+        assert all(r["latest_verification_code"] == "918273" for r in bulk_body["results"])
+    finally:
+        app.dependency_overrides.pop(get_gmail_service, None)
+
